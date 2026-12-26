@@ -19,7 +19,7 @@ const longTask = {
     'Open the <b>Bottom-up</b> tab and sort by self time to see which function used the time.',
   ],
   why: 'The main thread does one thing at a time. While your function runs, the browser cannot draw a frame or answer another click.',
-  fix: 'Show feedback first, then do the work in small pieces and give the browser a turn between them with <code>scheduler.yield()</code>. For heavy calculation, move it to a Web Worker, which has its own thread.',
+  fix: 'Show feedback first, then do the work in small pieces and give the browser a turn between them with <code>scheduler.yield()</code>. For heavy calculation, move it to a Web Worker, which has its own thread. Safari does not have <code>scheduler.yield()</code> yet; <code>await new Promise((r) => setTimeout(r))</code> works everywhere.',
   bad: `button.onclick = () => {\n  for (const trip of trips) priceTrip(trip);\n  status.textContent = 'Done';\n};`,
   good: `button.onclick = async () => {\n  status.textContent = 'Working…';\n  let last = performance.now();\n  for (const trip of trips) {\n    priceTrip(trip);\n    if (performance.now() - last > 30) {\n      await scheduler.yield();   // let the browser draw and answer clicks\n      last = performance.now();\n    }\n  }\n  status.textContent = 'Done';\n};`,
   metrics: ['inp', 'longest'], waits: { inp: clickFirst }, words: ['inp', 'mainthread', 'longtask'],
@@ -93,9 +93,9 @@ const animation = {
     'Open the <b>Rendering</b> panel (<kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>P</kbd>, type "rendering") and tick <b>Paint flashing</b>. The boxes flash green all the time, because they are drawn again in every frame.',
     'Open the <b>Performance</b> panel and record two seconds. In the <b>Main</b> track, <b>Layout</b> and <b>Paint</b> repeat for every frame.',
     'Look at the <b>Frames</b> track. During each long task called <code>otherWork</code>, frames are dropped or partly shown.',
-    'Look at <b>CLS</b> above: moving <code>left</code> also counts as layout shift, so it grows. Moving with <code>transform</code> keeps it at 0.',
+    'Look at <b>CLS</b> above: moving <code>left</code> also counts as layout shift, so it is not 0. Moving with <code>transform</code> keeps it at 0.',
   ],
-  why: 'Changing <code>left</code>, <code>top</code>, <code>width</code> or <code>height</code> means new layout and new paint, on the main thread. <code>transform</code> and <code>opacity</code> only move a finished layer, and the compositor can do that alone.',
+  why: 'Changing <code>left</code>, <code>top</code>, <code>width</code> or <code>height</code> means new layout and new paint, on the main thread. <code>transform</code> and <code>opacity</code> only change how a finished layer is shown, and the compositor can do that alone.',
   fix: 'Animate only <code>transform</code> and <code>opacity</code>. This page does 250 ms of other JavaScript every second in both versions, as many real pages do.',
   bad: `@keyframes move { from { left: 0 } to { left: 76% } }`,
   good: `@keyframes move { from { transform: translateX(0) }\n                  to   { transform: translateX(76cqw) } }`,
@@ -113,20 +113,20 @@ setInterval(otherWork, 1000);
 const scroll = {
   id: 'scroll', group, tab: 'Slow scrolling',
   title: 'Scrolling waits for JavaScript',
-  problem: 'Every movement of the mouse wheel measures all 600 cards, and the browser must wait for it before it may scroll.',
+  problem: 'The page stops the normal scrolling and moves the list with its own code. That code measures all 600 cards at every step.',
   see: 'Scroll inside the list with a mouse wheel or trackpad. It moves late and in jumps. In the fixed version it follows your fingers.',
   steps: [
     'Open the <b>Rendering</b> panel and tick <b>Scrolling performance issues</b>. The list is marked, because it has a wheel listener that can block scrolling.',
     'Open the <b>Performance</b> panel, click <b>Record</b>, scroll inside the list for two seconds, then click <b>Stop</b>.',
-    'In the <b>Main</b> track you see many <b>Event: wheel</b> tasks, each with <code>markVisibleTrips</code> and purple style and layout blocks inside.',
-    'In the <b>Elements</b> panel, select <code>#list</code> and open the <b>Event Listeners</b> tab. One wheel listener there has passive set to false: that is the problem. The other one only measures for the readout.',
+    'In the <b>Main</b> track you see many <b>Event: wheel</b> tasks, each with <code>moveList</code>, <code>markVisibleTrips</code> and purple style and layout blocks inside.',
+    'In the <b>Elements</b> panel, select <code>#list</code> and open the <b>Event Listeners</b> tab. One wheel listener there has passive set to false and calls <code>preventDefault()</code>: that is the problem. The other one only measures for the readout.',
   ],
-  why: 'A normal wheel or touch listener may call <code>preventDefault()</code> to stop the scroll. The browser cannot know in advance, so it waits until your code has finished, every time.',
-  fix: 'Add <code>{ passive: true }</code>, which promises not to stop the scroll. Better still, do not listen to scrolling to find out what is visible: <code>IntersectionObserver</code> tells you only when something changes.',
-  bad: `list.addEventListener('wheel', () => {\n  for (const card of cards) {\n    card.style.height = 'auto';                      // write\n    card.style.height = card.offsetHeight + 'px';    // read, then write\n    card.classList.toggle('visible', isOnScreen(card));\n  }\n}, { passive: false });`,
-  good: `const seen = new IntersectionObserver((entries) => {\n  for (const e of entries)\n    e.target.classList.toggle('visible', e.isIntersecting);\n}, { root: list });\ncards.forEach((card) => seen.observe(card));`,
+  why: 'Normally the compositor scrolls, even when the main thread is busy. A wheel or touch listener that is not passive may call <code>preventDefault()</code>, so the browser has to wait for it. If the listener never cancels, Chrome waits only at the start of each scroll. This one cancels every time, so every step waits for the main thread. Scripts for "smooth scrolling" often work like this.',
+  fix: 'Let the browser scroll. If you must listen to the wheel, add <code>{ passive: true }</code>, which promises not to stop the scroll. To find out what is visible, use <code>IntersectionObserver</code>: it calls you only when something changes.',
+  bad: `list.addEventListener('wheel', (event) => {\n  event.preventDefault();              // stops the normal scrolling\n  for (const card of cards) {\n    card.style.height = 'auto';                      // write\n    card.style.height = card.offsetHeight + 'px';    // read, then write\n    card.classList.toggle('visible', isOnScreen(card));\n  }\n  list.scrollTop += event.deltaY;      // scrolls by hand\n}, { passive: false });`,
+  good: `// no wheel listener: the browser scrolls by itself\nconst seen = new IntersectionObserver((entries) => {\n  for (const e of entries)\n    e.target.classList.toggle('visible', e.isIntersecting);\n}, { root: list });\ncards.forEach((card) => seen.observe(card));`,
   metrics: [{ key: 'gap', label: 'Longest wait for a frame', unit: 'ms', good: 50, poor: 100 }, 'longest'], waits: { gap: 'Scroll the list to measure' }, words: ['passive', 'reflow', 'mainthread'],
-  act: [{ wheel: '#list', times: 12 }, { wait: 800 }],
+  act: [{ wheel: '#list', distance: 2400 }, { wait: 800 }],
   demo: (fix) => `<h3>600 trips</h3><div id="list" style="height:320px;overflow:auto">${Array.from({ length: 600 }, (_, i) => `<div class="tile card" style="margin-bottom:8px;border-left:2px solid var(--accent)"><b>${TRIPS[i % 8]} ${i + 1}</b>From € ${120 + (i * 37) % 900}</div>`).join('')}</div>
 <style>.card.visible{border-left-width:8px!important}</style>
 <script>
@@ -143,7 +143,12 @@ cards.forEach((card) => seen.observe(card));` : `function markVisibleTrips() {
     card.classList.toggle('visible', top > 0 && top < innerHeight);
   }
 }
-list.addEventListener('wheel', markVisibleTrips, { passive: false });`}
+function moveList(event) {
+  event.preventDefault();
+  markVisibleTrips();
+  list.scrollTop += event.deltaY;
+}
+list.addEventListener('wheel', moveList, { passive: false });`}
 // Measures the time between two frames, only while the wheel is moving.
 let until = 0, last = 0, worst = 0;
 list.addEventListener('wheel', () => {
@@ -211,9 +216,9 @@ const phone = {
     'Set CPU back to <b>No throttling</b> when you are done, or every other tab will look slow.',
     'The device toolbar (<kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>M</kbd>) changes only screen size and touch, not speed. For the real thing, connect an Android phone by USB, open <code>chrome://inspect</code>, add port forwarding for this port, and open the same address on the phone.',
   ],
-  why: 'Developers have fast computers. Many visitors have phones whose processor is four to six times slower, or worse, and JavaScript speed depends almost only on the processor. A task of 100 ms here is over half a second there.',
+  why: 'Developers have fast computers. Many visitors have phones whose processor is several times slower, and JavaScript speed depends mostly on the processor. At 6× slowdown, a task of 100 ms takes about 600 ms. The setting is an estimate, not an exact copy of a phone.',
   fix: 'Test with CPU throttling as a habit. Split work by time, not by number of items: "stop after 30 ms" fits every device, while "100 items per step" is too much for a slow one. Send less work to the browser where you can.',
-  bad: `button.onclick = () => {\n  for (const trip of trips) score(trip);   // 100 ms here, 600 ms on a phone\n  showBest();\n};`,
+  bad: `button.onclick = () => {\n  for (const trip of trips) score(trip);   // 100 ms here, 600 ms at 6x slowdown\n  showBest();\n};`,
   good: `button.onclick = async () => {\n  let last = performance.now();\n  for (const trip of trips) {\n    score(trip);\n    if (performance.now() - last > 30) {    // time, not a number of items\n      await scheduler.yield();\n      last = performance.now();\n    }\n  }\n  showBest();\n};`,
   metrics: ['inp', 'longest'], waits: { inp: clickFirst }, words: ['throttling', 'inp', 'mainthread', 'longtask'],
   act: [{ cpu: 6 }, { click: '#go' }, { wait: 3000 }],

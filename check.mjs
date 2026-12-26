@@ -64,6 +64,7 @@ async function visit({ send, errors, onEvent }, lab, fix) {
   await tab('Page.navigate', { url: `${base}/${lab.id}${fix ? '?fix=1' : ''}` });
   await wait(!fix && lab.settle ? lab.settle : lab.act ? 1800 : fix ? 3000 : 5500);
   if (lab.id === 'caching') { await tab('Page.reload'); await wait(4000); }
+  let drawn;
   for (const step of lab.act ?? []) {
     if (step.wait) await wait(step.wait);
     if (step.cpu) await tab('Emulation.setCPUThrottlingRate', { rate: step.cpu });
@@ -75,7 +76,16 @@ async function visit({ send, errors, onEvent }, lab, fix) {
     }
     if (step.wheel) {
       const p = await centre(step.wheel);
-      for (let i = 0; i < step.times; i++) { await tab('Input.dispatchMouseEvent', { type: 'mouseWheel', ...p, deltaX: 0, deltaY: 120 }); await wait(16); }
+      // One long scroll, like a hand on the wheel. Separate wheel events would each count as a new
+      // scroll, and Chrome then waits for JavaScript far more often than it does for a person.
+      let last = '';
+      onEvent('Page.screencastFrame', ({ data, sessionId: id }) => { if (data !== last) drawn++; last = data; tab('Page.screencastFrameAck', { sessionId: id }).catch(() => {}); });
+      await tab('Page.startScreencast', { format: 'jpeg', quality: 40, everyNthFrame: 1 });
+      await wait(300); drawn = 0;
+      const from = performance.now();
+      await tab('Input.synthesizeScrollGesture', { ...p, yDistance: -step.distance, speed: 1200, gestureSourceType: 'mouse' });
+      drawn = Math.round(drawn / (performance.now() - from) * 1000);
+      await tab('Page.stopScreencast');
     }
   }
   const result = await js(`JSON.stringify({values:lab.values,rating:lab.rating('${lab.metrics[0].key ?? lab.metrics[0]}')})`);
@@ -99,20 +109,22 @@ async function visit({ send, errors, onEvent }, lab, fix) {
     writeFileSync(join(shots, `${lab.id}-${fix ? 'fixed' : 'broken'}.png`), Buffer.from(data, 'base64'));
   }
   await send('Target.closeTarget', { targetId });
-  return { ...JSON.parse(result), perSecond, composited, errors: [...errors] };
+  return { ...JSON.parse(result), perSecond, composited, drawn, errors: [...errors] };
 }
 
 let failed = 0;
 async function test(chrome, lab) {
   for (const fix of [false, true]) {
-    const { values, rating, perSecond, composited, errors } = await visit(chrome, lab, fix);
+    const { values, rating, perSecond, composited, drawn, errors } = await visit(chrome, lab, fix);
     let pass = rating === (fix ? 'good' : 'poor');
     // JavaScript cannot see whether an animation needs layout work, so ask Chrome.
     if (lab.id === 'animation') pass = fix ? perSecond < 5 && composited === 3 : perSecond > 30 && composited === 0;
+    // The page can be busy while the list still scrolls smoothly, so count what is really drawn.
+    if (drawn !== undefined && !(fix ? drawn > 40 : drawn < 20)) pass = false;
     if (errors.length) pass = false;
     if (!pass) failed++;
     const numbers = lab.metrics.map((m) => m.key ?? m).map((k) => `${k}=${k in values ? +values[k].toFixed(2) : '?'}`).join(' ');
-    console.log(`${pass ? 'ok  ' : 'FAIL'} ${lab.id.padEnd(20)} ${(fix ? 'fixed' : 'broken').padEnd(7)} ${rating.padEnd(7)} ${numbers}${perSecond === undefined ? '' : ` layouts/s=${perSecond} composited=${composited}`}${errors.length ? ' | ' + errors.slice(0, 3).join(' | ') : ''}`);
+    console.log(`${pass ? 'ok  ' : 'FAIL'} ${lab.id.padEnd(20)} ${(fix ? 'fixed' : 'broken').padEnd(7)} ${rating.padEnd(7)} ${numbers}${perSecond === undefined ? '' : ` layouts/s=${perSecond} composited=${composited}`}${drawn === undefined ? '' : ` drawn/s=${drawn}`}${errors.length ? ' | ' + errors.slice(0, 3).join(' | ') : ''}`);
   }
 }
 try {

@@ -46,7 +46,7 @@ const banner = {
   good: `.banners {\n  position: fixed;              /* over the page, moves nothing */\n  right: 16px;\n  bottom: 16px;\n}`,
   metrics: ['cls'], words: ['cls'],
   assets: { 'trip.jpg': () => jpg('trip-2.jpg') },
-  demo: (fix) => `<img src="/late-banner/a/trip.jpg" width="800" height="240" alt="" style="width:100%;height:240px;object-fit:cover;margin-bottom:12px"><h3>Your trip to Pine Ridge</h3><p>4 to 9 May, two people. Do you want to keep it?</p><div class="row"><button class="primary" id="keep">Keep my trip</button><button id="cancel">Cancel my trip</button><b id="answer"></b></div>
+  demo: (fix) => `<img src="/late-banner/a/trip.jpg" width="800" height="240" alt="" style="width:100%;height:240px;object-fit:cover;margin-bottom:12px"><h3>Your trip to Pine Ridge</h3><p>4 to 9 May, two people. Do you want to keep it?</p><div class="row"><button class="primary" id="keep">Keep my trip</button><button id="cancel">Cancel my trip</button><b id="answer"></b></div>${fix ? '<p class="note">The banners are also smaller here, so they do not cover the page.</p>' : ''}
 <script>
 ${fix ? `const space = document.createElement('div');
 space.style.cssText = 'position:fixed;right:16px;bottom:16px;width:300px;display:grid;gap:8px';

@@ -44,7 +44,7 @@ For example, this is what the steps in the "layout thrashing" tab lead to. DevTo
 | | Slow service worker | the worker makes extra requests for every file | Network, Timing; Application |
 | **Files and code** | Image too big | a 4.5 MB PNG in a small box | Network, Size |
 | | Heavy video | the whole file must arrive before it plays | Network, Media filter |
-| | Text not compressed | 3.2 MB of JSON without gzip | Network, Headers |
+| | Text not compressed | more than 3 MB of JSON without gzip | Network, Headers |
 | | No caching | `no-store` on photos that never change | Network, Size |
 | | Too many small files | 90 icons, six at a time | Network, Waterfall |
 | | HTTP/1.1 or HTTP/2 | the same files over both protocols | Network, Protocol |
@@ -56,18 +56,18 @@ For example, this is what the steps in the "layout thrashing" tab lead to. DevTo
 | | Fast here, slow on a phone | fine on a laptop, Poor on a slow processor | Performance with CPU throttling |
 | | Layout thrashing | reading and writing sizes in a loop | Performance, Forced reflow |
 | | Jerky animation | animating `left` instead of `transform` | Rendering, Paint flashing |
-| | Slow scrolling | a wheel listener blocks scrolling | Performance; Rendering |
+| | Slow scrolling | JavaScript takes over the scrolling | Performance; Rendering |
 | | Too many elements | 40,000 rows in the page | Performance, Optimize DOM size |
 | **Over time** | Memory leak | closed popups stay in memory | Memory, Heap snapshot |
 | | Slow back button | headers forbid the back/forward cache | Application, Back/forward cache |
 
 ## How it stays honest
 
-- **The problems are real.** No fake numbers and no recordings: the server waits, the files are large, the listeners leak.
-- **Both versions get the same network.** Localhost is too fast to show loading problems, so the server sends files like an 8 Mbit/s connection with a 40 ms delay. Some files wait longer. The broken and the fixed version differ only in the mistake.
+- **The problems are real.** The server waits, the files are large, the listeners leak, and the numbers are measured while you watch. Only the work behind them is a stand-in: there is no database or chat company, so the server waits and the script calculates for the same time.
+- **Both versions get the same network.** Localhost is too fast to show loading problems, so the server sends each file like an 8 Mbit/s connection with a 40 ms delay. Some files wait longer. Files do not share the speed, which is simpler than a real network. The two versions differ in the mistake and its fix, nothing else that changes the result.
 - **Each tab is its own page load**, so one problem cannot change the numbers of another.
 - **The limits are Google's** for TTFB, FCP, LCP, CLS and INP. Other numbers use this project's own limits, and the page says which.
-- **A script checks it.** `npm run check` opens all 48 pages in Chrome, clicks and scrolls like a user, and fails unless the broken version is measured as Poor and the fixed one as Good. The animation tab is the exception: there it asks Chrome how much layout work the animation causes.
+- **A script checks it.** `npm run check` opens all 48 pages in Chrome, clicks and scrolls like a user, and fails unless the broken version is measured as Poor and the fixed one as Good. Two tabs get an extra look, because a script in the page cannot see how smooth they are: for the animation it asks Chrome how much layout work there is, and for scrolling it counts the pictures Chrome really draws.
 
 The DevTools names were checked in Chrome 159. They can change in other versions.
 
@@ -77,7 +77,7 @@ The DevTools names were checked in Chrome 159. They can change in other versions
 - **The phone tab needs one setting.** A page cannot slow down your processor, so set CPU to 6× slowdown in the Performance panel first.
 - **Only your computer can open it.** The server listens on ports 4600 to 4602 of `127.0.0.1`. Port 4601 plays the part of another company's server. For other ports, use `PORT=4700 npm start`.
 - **It is not on the web** because most problems need a server that misbehaves on purpose.
-- **HTTP/3 is not covered.** It needs a trusted certificate and a server that Node does not have built in.
+- **HTTP/3 is not covered.** It needs a certificate that Chrome accepts without a warning, and Node 26.7 has no HTTP/3 server built in.
 - It was built and tested on macOS with Node 26.7. Linux and Windows are not tested yet.
 
 ## Work on it

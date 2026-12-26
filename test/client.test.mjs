@@ -10,14 +10,18 @@ function page() {
   const parts = {}; // the children of the metric box that the browser has read so far
   const box = { dataset: {}, querySelector: (s) => parts[s] ?? null };
   const listeners = {};
+  const observers = {}; // what the script does with each kind of entry
   const window = { addEventListener: (type, fn) => { listeners[type] = fn; } };
   const document = { readyState: 'loading', querySelector: () => box, addEventListener: (type, fn) => { listeners[type] = fn; } };
   vm.runInNewContext(source, {
-    window, performance, URLSearchParams, location: { search: '' }, PerformanceObserver: class { observe() {} },
+    window, performance, URLSearchParams, location: { search: '' }, PerformanceObserver: class {
+      constructor(fn) { this.fn = fn; }
+      observe({ type }) { observers[type] = (entry) => this.fn({ getEntries: () => [entry] }); }
+    },
     document,
     sessionStorage: { getItem: () => null, setItem() {} },
   });
-  return { lab: window.lab, box, parts, ready: () => listeners.DOMContentLoaded(), loaded: () => { document.readyState = 'complete'; listeners.load(); } };
+  return { lab: window.lab, box, parts, observers, ready: () => listeners.DOMContentLoaded(), loaded: () => { document.readyState = 'complete'; listeners.load(); } };
 }
 
 test('a number that arrives while the box is half read is drawn later', () => {
@@ -40,4 +44,10 @@ test('LCP is not called Good while the page is still loading', () => {
   assert.equal(box.dataset.rate, 'none');
   loaded();
   assert.equal(parts['.rate'].textContent, 'Good');
+});
+
+test('CLS counts five seconds from the first shift, not from the start of the page', () => {
+  const { lab, observers } = page();
+  for (let at = 900; at <= 5700; at += 800) observers['layout-shift']({ startTime: at, value: 0.1, hadRecentInput: false });
+  assert.equal(lab.values.cls.toFixed(1), '0.7'); // all seven belong to one group
 });

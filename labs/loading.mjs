@@ -15,7 +15,7 @@ const ttfb = {
   steps: [
     'Open the <b>Network</b> panel and press <b>Run again</b> on this page.',
     'Click the first row, <code>ttfb</code>, then its <b>Timing</b> tab. <b>Waiting for server response</b> is about 2,200 ms. <b>Content download</b> is tiny, so file size is not the problem.',
-    'In the same tab, scroll to <b>Server Timing</b>. This server reports how long each database query took, so you can see which part is slow.',
+    'In the same tab, scroll to <b>Server Timing</b>. This server reports the time of each query, so you can see which part is slow.',
     'In the <b>Performance</b> panel, click <b>Record and reload</b>. The <b>Document request latency</b> insight says the server responded slowly.',
   ],
   why: 'The server runs three database queries one after another before it sends anything. The browser cannot start on the CSS, images or scripts, because it does not know about them yet. So every later number gets worse too.',
@@ -36,7 +36,7 @@ const ttfb = {
       const t = fix ? Math.round(ms / 12) : ms;
       const left = fix ? 0 : at; at += t;
       return `<div style="margin:10px 0"><div>${name}: <b>${t} ms</b></div><div style="background:var(--bg);border-radius:4px"><div style="height:16px;border-radius:4px;background:var(--${fix ? 'ok' : 'bad'});margin-left:${left / total * 100}%;width:${t / total * 100}%"></div></div></div>`;
-    }).join('')}<p class="note">${fix ? 'All three run together, and two come from the cache.' : 'Each query waits for the one before it.'}</p>`;
+    }).join('')}<p class="note">${fix ? 'All three run together. One uses an index and two come from the cache.' : 'Each query waits for the one before it.'} There is no real database behind this page: the server waits this long instead.</p>`;
   },
 };
 
@@ -77,7 +77,7 @@ const discovery = {
     'Open the <b>LCP breakdown</b> insight. <b>Resource load delay</b> is the longest part: time in which the image could have been loading, but was not.',
     'Open the <b>LCP request discovery</b> insight. It shows which checks fail: the image is not in the first HTML, it is lazy, and it has no high priority.',
   ],
-  why: 'The browser reads the HTML early and starts downloading the images it finds there. An image that a script adds later, a CSS background, or a <code>loading="lazy"</code> image is found much later.',
+  why: 'The browser reads the HTML early and starts downloading the images it finds there. An image that a script adds later, or a CSS background, is found much later. A <code>loading="lazy"</code> image also waits until the browser knows where it is on the page.',
   fix: 'Put the main image in the HTML as a normal <code>&lt;img&gt;</code> with <code>fetchpriority="high"</code>. Use <code>loading="lazy"</code> only for images further down the page.',
   bad: `// slider.js\nconst img = new Image();\nimg.loading = 'lazy';\nimg.src = 'hero.jpg';\nslider.append(img);`,
   good: `<img src="hero.jpg" fetchpriority="high"\n     width="1600" height="1000" alt="Pine Ridge at sunrise">`,

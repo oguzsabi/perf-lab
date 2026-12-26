@@ -27,7 +27,7 @@ export default {
   id: 'service-worker', group: 'Loading', tab: 'Slow service worker',
   title: 'A service worker holds up every file',
   problem: 'A script between the page and the network makes two extra requests before it lets each photo through.',
-  see: 'The six photos stay empty for almost three seconds, although each file is small and the server is quick. In the fixed version they come at once, and from the second visit they do not use the network at all.',
+  see: 'The six photos stay empty for almost three seconds, although the server needs only 0.3 seconds for each one. In the fixed version they come at once, and from the second visit they do not use the network at all.',
   steps: [
     'Open the <b>Network</b> panel, choose the <b>Img</b> filter and press <b>Run again</b>. The <b>Size</b> column says <b>(ServiceWorker)</b>: the photos came from the worker, not directly from the server.',
     'Click a photo and open <b>Timing</b>. Almost all the time is in <b>respondWith</b>, which is the worker making up its mind.',

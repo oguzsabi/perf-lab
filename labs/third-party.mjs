@@ -17,7 +17,7 @@ export default {
   problem: 'A chat and tracking script loads on every visit and keeps the main thread busy for more than two seconds.',
   see: 'The page appears quickly, but the counter stops and jumps several times. Type in the box right after the page loads: letters arrive late, all at once.',
   steps: [
-    `Open the <b>Network</b> panel and press <b>Run again</b>. <code>tag.js</code> comes from another address (<code>${THIRD_PARTY.replace('http://', '')}</code>). It is only about 1 KB, so its size tells you nothing about its cost.`,
+    `Open the <b>Network</b> panel and press <b>Run again</b>. <code>tag.js</code> comes from another address (<code>${THIRD_PARTY.replace('http://', '')}</code>). It is less than 1 kB, so its size tells you nothing about its cost.`,
     'Open the <b>Performance</b> panel and click <b>Record and reload</b>. The <b>Main</b> track has four long grey blocks with red stripes.',
     'Click a block. The summary names the function and the file <code>tag.js</code>.',
     'Open the <b>3rd parties</b> insight to see main-thread time per company, or tick <b>Dim 3rd parties</b> to fade everything that is not yours.',
@@ -29,7 +29,7 @@ export default {
   metrics: ['blocked', 'longest', 'inp'], waits: { inp: 'Type or click to measure' }, words: ['thirdparty', 'mainthread', 'longtask', 'inp'],
   head: (fix) => fix ? '' : `<script async src="${THIRD_PARTY}/tag.js"></script>`,
   demo: (fix) => `<h3>Search trips</h3><div class="row"><input id="q" placeholder="Type here right away" aria-label="Search trips"><span>Counter: <b id="count" style="display:inline-block;min-width:5ch;font-variant-numeric:tabular-nums">0</b></span></div>
-<div class="tile" style="margin-top:12px"><b>Support</b><span id="chat-box">${fix ? 'Questions? Open the chat.' : 'Chat is loading'}</span></div>${fix ? '<p style="margin:12px 0 0"><button id="open-chat">Open chat</button></p><p class="note">Opening the chat still costs the same two seconds. Only people who want the chat pay for it now.</p>' : ''}
+<div class="tile" style="margin-top:12px"><b>Support</b><span id="chat-box">${fix ? 'Questions? Open the chat.' : 'Chat is loading'}</span></div><p class="note">The script is a stand-in. It only keeps the processor busy, and tracks nothing.</p>${fix ? '<p style="margin:12px 0 0"><button id="open-chat">Open chat</button></p><p class="note">Opening the chat still costs the same two seconds. Only people who want the chat pay for it now.</p>' : ''}
 <script>
 const count = document.getElementById('count');
 (function tick() { count.textContent = Math.round(performance.now() / 10); requestAnimationFrame(tick); })();
