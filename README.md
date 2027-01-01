@@ -34,6 +34,8 @@ For example, this is what the steps in the "layout thrashing" tab lead to. DevTo
 
 ## The problems
 
+In the sidebar, **Top problems** comes first: eight hand-picked common problems, each also listed in its own category.
+
 | | Tab | What goes wrong | Where you find it |
 |---|---|---|---|
 | **Loading** | Slow server response | three database queries run one after another | Network, Timing |
